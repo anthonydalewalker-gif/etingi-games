@@ -34,7 +34,7 @@
 .ea-back-arrow{font-weight:900;font-size:1.05em;line-height:1}
 .ea-back-label{overflow:hidden;text-overflow:ellipsis}
 .ea-back-fixed{position:fixed;z-index:2147483400;top:max(10px, calc(env(safe-area-inset-top, 0px) + 8px));left:max(10px, calc(env(safe-area-inset-left, 0px) + 8px));right:auto}
-/* Run N Rumble: #account owns the top-left corner on title/pause; icons sit top-right. Sit just under the account chip. */
+/* Run N Rumble: the game HUD (hearts/stars, rescued friends) sits top-left; icons sit top-right. Sit just under the HUD. */
 .ea-back-fixed.ea-back-rnr{top:max(52px, calc(env(safe-area-inset-top, 0px) + 48px));left:max(10px, calc(env(safe-area-inset-left, 0px) + 8px));right:auto}
 /* Chess: keep clear of centered/full-width topbar on phones */
 .ea-back-fixed.ea-back-chess{top:max(10px, calc(env(safe-area-inset-top, 0px) + 8px));left:max(8px, calc(env(safe-area-inset-left, 0px) + 6px));padding:8px 12px 8px 10px;font-size:.82rem;box-shadow:0 3px 12px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.25)}

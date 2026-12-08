@@ -1,3 +1,12 @@
+> **v2.0 — guest play only (Dec 8 2026).** A.D: "Take away all signups for etingi.com", then "Remove all sign-in too, guest play only".
+> The widget no longer shows any sign-in, sign-up, account or profile UI and does not load Supabase (`shared/supabase.js` is no longer used by it).
+> The `EtingiAuth` API still exists so games don't break, but it is a guest-only no-op:
+> `isGuest()` → always `true` · `user`/`profile`/`client` → `null` · `init()`/`ready` → resolve `null` · `onChange`/`onAuthChange(fn)` → calls `fn(null)` once ·
+> `promptSave()` → resolves `null`, shows nothing · `mountMenu(el)` / `render(el)` → clear the element · `requireLogin()` → rejects · `signOut()` → resolves ·
+> `getBetaEmails()` → `false` · `setBetaEmails()` → resolves `false` · `open()`/`close()` → do nothing.
+> The "← All Games" back pill (v1.4) is unchanged, including its Run N Rumble and Chess placement.
+> `account.html` and `profile.html` redirect to `/games`. Everything below describes the old v1.x login behavior and is kept for reference only.
+
 # Etingi shared login widget (v1.4)
 
 One drop-in script gives any game the Etingi sign-in / user menu, backed by Supabase project `vrfwzpykuisesbbukxrp`
