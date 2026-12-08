@@ -2,14 +2,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Etingi Games – Games That Challenge</title>
-<meta name="description" content="Etingi Games: free browser games that challenge. Play as a guest, sign in to save your progress.">
+<meta name="description" content="Etingi Games: free browser games that challenge. Play free as a guest.">
 <meta property="og:title" content="Etingi Games – Games That Challenge">
-<meta property="og:description" content="Free browser games. Play as a guest, sign in to save your progress.">
+<meta property="og:description" content="Free browser games. Play free as a guest.">
 <meta property="og:image" content="https://www.etingi.com/assets/etingi-logo.jpg">
 <meta property="og:url" content="https://www.etingi.com/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icons/chess-legends.png">
-<script src="shared/etingi-config.js"></script><script src="shared/etingi-auth.js"></script>
 <style>
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:calc(env(safe-area-inset-top) + 56px) 20px calc(env(safe-area-inset-bottom) + 32px);box-sizing:border-box;text-align:center}
@@ -23,14 +22,12 @@ background:linear-gradient(90deg,#00c8ff,#ff7a1a);box-shadow:-10px 0 28px rgba(0
 .play:hover,.play:focus-visible{transform:scale(1.05);box-shadow:-14px 0 40px rgba(0,200,255,.8),14px 0 40px rgba(255,122,26,.8);outline:none}
 .play:active{transform:scale(.97)}
 .note{margin:0;color:#9aa3b2;font-size:.92rem}
-#acct{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:14px;z-index:10}
 @media (min-width:900px){.play{font-size:1.7rem;padding:22px 72px}}
 @media (prefers-reduced-motion: reduce){
   .hero .intro{display:none}
   .hero .logo-static{display:block}
 }
 </style></head><body>
-<div id="acct"></div>
 <main>
 <div class="hero" id="hero">
 <video id="intro" class="intro" autoplay muted playsinline webkit-playsinline preload="auto" poster="assets/etingi-logo.jpg" width="752" height="416" disablepictureinpicture aria-label="Etingi – Games That Challenge">
@@ -43,10 +40,9 @@ background:linear-gradient(90deg,#00c8ff,#ff7a1a);box-shadow:-10px 0 28px rgba(0
 </picture>
 </div>
 <a class="play" href="games.html">Let's Play</a>
-<p class="note">Free to play · sign in to save progress</p>
+<p class="note">Free to play · no account needed</p>
 </main>
 <script>
-try{if(window.EtingiAuth&&EtingiAuth.mountMenu)EtingiAuth.mountMenu('#acct');else if(window.EtingiAuth&&EtingiAuth.mount)EtingiAuth.mount(document.getElementById('acct'));}catch(e){}
 (function(){
   var hero=document.getElementById('hero');
   var v=document.getElementById('intro');
