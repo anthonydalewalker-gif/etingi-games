@@ -1,14 +1,14 @@
 // Offline cache for Run N Rumble. Bump VERSION when files change.
-const VERSION = 'rnr-etingi-v3';
+const VERSION = 'rnr-etingi-v4';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './js/analytics.js', './js/audio.js', './js/input.js', './js/draw.js', './js/art.js', './js/friends.js', './js/art2.js', './js/levels.js', './js/game.js',
   './audio/music.json', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];
-const SHARED = ['../shared/etingi-config.js', '../shared/etingi-auth.js', '../shared/etingi-auth.css', '../shared/supabase.js'];
+const SHARED = ['../shared/etingi-auth.js', '../shared/etingi-auth.css'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE).then(() =>
-    // shared Etingi account widget: best effort, so the game still opens offline (menu just shows sign-in)
+    // shared Etingi account widget: best effort, so the game still opens offline (back pill is part of it)
     Promise.all(SHARED.map(u => c.add(u).catch(() => {}))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {

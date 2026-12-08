@@ -1188,7 +1188,12 @@ function olErrText(e){const code=typeof e==='string'?e:(e&&(e.code||e.error))||'
  if(/not confirmed/i.test(n))return OL_ERR.email_not_confirmed;if(/invalid login|invalid credentials/i.test(n))return OL_ERR.invalid_credentials;
  if(/invalid.*email|email.*invalid|validate email/i.test(n))return 'That email address doesn\'t look right.';if(/weak|password should/i.test(m))return 'Please choose a stronger password (at least 8 characters).';
  if(/database error saving new user|invalid username|23505|23514/i.test(n))return 'That username isn\'t available. Try another.';return 'Something went wrong ('+n.slice(0,80)+'). Please try again.';}
+// Guest play only (Dec 8 2026, A.D: "Remove all sign-in too, guest play only"): ranked online play needs an account,
+// so it shows "coming soon" instead of the login / sign-up form. The online code below is kept for a future guest-online mode.
+const ONLINE_NEEDS_SIGNIN=true;
+function olComingSoon(){olMsgModal('🌐 Play Online','Ranked online play is coming soon. Every other mode is free to play, no account needed.');}
 async function showOnline(){
+ if(ONLINE_NEEDS_SIGNIN){olComingSoon();return;}
  if(!olReady()){olMsgModal('🌐 Play Online','Online play is not switched on for this copy of the game yet. Every other mode works offline.');return;}
  olMsgModal('🌐 Play Online','Opening the gates…');
  try{const sb=await olClient();const {data}=await sb.auth.getSession();OL.user=data.session?.user||null;}
@@ -1268,7 +1273,7 @@ function olNewPass(msg=''){OL.recovery=true;
   if(error){$('olGo').disabled=false;return m(/session|jwt|missing/i.test(error.message)?'This reset link has expired. Request a new one from “Forgot password?”.':olErrText(error.message));}
   OL.recovery=false;toast('🔑 Password updated — you\'re logged in.');olLobby();};}
 // handle confirmation / reset links when the page is opened from an email
-async function olBootFromLink(){if(!olReady()||!OL_LINK)return;
+async function olBootFromLink(){if(ONLINE_NEEDS_SIGNIN||!olReady()||!OL_LINK)return;
  if(window.EtingiAuth&&(OL_LINK==='error'||OL_LINK==='recovery'))return; // the shared widget shows these
  try{await olClient();const {data}=await OL.sb.auth.getSession();OL.user=data.session?.user||null;}catch(e){}
  history.replaceState(null,'',location.pathname);
