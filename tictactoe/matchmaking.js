@@ -354,8 +354,7 @@
       },
       cancel: function () {
         if (closed) return;
-        dispatch({ type: 'cancel' });
-        if (!closed) { closed = true; teardown(250); }
+        dispatch({ type: 'cancel' }); // reduce() turns this into phase 'cancelled', which tears the channel down
       },
       snapshot: snapshot
     };
