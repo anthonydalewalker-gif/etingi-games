@@ -1,5 +1,5 @@
 // Offline cache for Run N Rumble. Bump VERSION when files change.
-const VERSION = 'rnr-etingi-v4';
+const VERSION = 'rnr-etingi-v5';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './js/analytics.js', './js/audio.js', './js/input.js', './js/draw.js', './js/art.js', './js/friends.js', './js/art2.js', './js/levels.js', './js/game.js',

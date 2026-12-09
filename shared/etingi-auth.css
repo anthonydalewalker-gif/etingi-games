@@ -34,11 +34,30 @@
 .ea-back-arrow{font-weight:900;font-size:1.05em;line-height:1}
 .ea-back-label{overflow:hidden;text-overflow:ellipsis}
 .ea-back-fixed{position:fixed;z-index:2147483400;top:max(10px, calc(env(safe-area-inset-top, 0px) + 8px));left:max(10px, calc(env(safe-area-inset-left, 0px) + 8px));right:auto}
-/* Run N Rumble: the game HUD (hearts/stars, rescued friends) sits top-left; icons sit top-right. Sit just under the HUD. */
-.ea-back-fixed.ea-back-rnr{top:max(52px, calc(env(safe-area-inset-top, 0px) + 48px));left:max(10px, calc(env(safe-area-inset-left, 0px) + 8px));right:auto}
+/* Run N Rumble: the game HUD has two rows top-left (lives/stars, then rescued friends). v2.0.1: sit just under the
+   friends row (it ends at ~19% of the screen height in landscape) instead of on top of it. Title logo is centered, so no overlap. */
+.ea-back-fixed.ea-back-rnr{top:max(76px, calc(env(safe-area-inset-top, 0px) + 72px), 20.5vh);left:max(10px, calc(env(safe-area-inset-left, 0px) + 8px));right:auto}
 /* Chess: keep clear of centered/full-width topbar on phones */
 .ea-back-fixed.ea-back-chess{top:max(10px, calc(env(safe-area-inset-top, 0px) + 8px));left:max(8px, calc(env(safe-area-inset-left, 0px) + 6px));padding:8px 12px 8px 10px;font-size:.82rem;box-shadow:0 3px 12px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.25)}
 @media (max-width:420px){
   .ea-back-fixed{padding:8px 12px 8px 10px;font-size:.82rem}
   .ea-back-label{max-width:42vw}
 }
+
+/* v2.0.1 — phones: the pill becomes a 44px arrow-only circle so it never covers game titles (e.g. Tic-Tac-Toe on iPhone).
+   The label stays available to screen readers. */
+@media (max-width:480px), (orientation:landscape) and (max-height:500px){
+  .ea-back-fixed{width:44px;height:44px;padding:0;justify-content:center;gap:0}
+  .ea-back-fixed .ea-back-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .ea-back-fixed .ea-back-arrow{font-size:1.35rem}
+}
+/* v2.0.1 — Chess during a game: the top HUD bar spans the full width on phones, and the hero dialogue bubble
+   (portrait + text) sits right under it on narrow phones, so the pill drops below both, onto the wall left of
+   the board (class set by JS while #hud is visible). The chess menu keeps the original top-left spot. */
+@media (max-width:760px),(orientation:portrait) and (max-width:1000px){
+  .ea-back-fixed.ea-back-chess.ea-back-below-hud{top:max(120px, calc(env(safe-area-inset-top, 0px) + 116px))}
+}
+
+/* v2.0.1 — "Created by AD Walker Builds" credit on game pages, styled like the home page footer. In normal flow
+   (end of <body>, or end of the Chess menu) so it never floats over controls or the canvas. */
+.ea-credit{box-sizing:border-box;display:block;width:100%;flex:none;text-align:center;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom, 0px));opacity:.75;font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;pointer-events:none}

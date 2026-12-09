@@ -7,6 +7,16 @@
 > The "← All Games" back pill (v1.4) is unchanged, including its Run N Rumble and Chess placement.
 > `account.html` and `profile.html` redirect to `/games`. Everything below describes the old v1.x login behavior and is kept for reference only.
 
+> **v2.0.1 (Dec 8 2026) — phone pill overlap fix + "Created by AD Walker Builds" credit.** Only `shared/etingi-auth.js` and `shared/etingi-auth.css` change; no game files.
+> - **Phones:** on screens up to 480px wide, and on landscape phones up to 500px tall, the "← All Games" pill becomes a 44×44 arrow-only circle (the "All Games" text stays for screen readers). This stops it covering game titles such as "Tic-Tac-Toe" on iPhone.
+> - **Chess during a game (phones):** while the in-game HUD (`#hud` + `#topbar`) is visible, the pill gets the class `ea-back-below-hud` and moves down to `top: max(120px, safe-area + 116px)`, below the full-width top HUD bar and the hero dialogue bubble, onto the wall left of the board. The Chess menu keeps the original top-left spot.
+> - **Run N Rumble (landscape):** the pill moves down to `top: max(76px, safe-area + 72px, 20.5vh)`, just under the rescued-friends row of the play HUD. It stays left of the title logo.
+> - **Credit footer:** game pages get a small in-flow line "Created by AD Walker Builds" (`.ea-credit`, styled like the home page footer) at the end of `<body>`. On Chess it goes at the end of `#menu`. It is skipped on hub pages, when the page already shows that credit in its own markup (the Chess menu's `<footer id="credit">`), and on Run N Rumble, which paints the credit on its canvas title screen. Opt out per page:
+> ```html
+> <script src="../shared/etingi-auth.js" data-etingi-footer="off"></script>
+> <!-- or on <html>/<body>: data-etingi-footer="off" -->
+> ```
+
 # Etingi shared login widget (v1.4)
 
 One drop-in script gives any game the Etingi sign-in / user menu, backed by Supabase project `vrfwzpykuisesbbukxrp`
