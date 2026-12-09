@@ -1,5 +1,5 @@
-const C='etingi-chess-v4';
-const FILES=['./','./index.html','./config.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./vendor/three.module.min.js','./vendor/OrbitControls.js','./vendor/BufferGeometryUtils.js','./vendor/chess.js','./vendor/supabase.js'];
+const C='etingi-chess-v5';
+const FILES=['./','./index.html','./config.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./vendor/three.module.min.js','./vendor/OrbitControls.js','./vendor/BufferGeometryUtils.js','./vendor/chess.js','./vendor/supabase.js','./online/protocol.js','./online/quick-match.js','./online/game-room.js','../shared/etingi-realtime.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);

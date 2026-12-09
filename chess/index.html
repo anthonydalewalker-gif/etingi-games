@@ -149,6 +149,8 @@ body.cine .cbar{height:9vh}body.cine #tools,body.cine #side,body.cine #banner{op
 .olprof .olname{font-weight:bold;color:#ffd890}
 .olrow{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
 .olrow .btn.big{font-size:20px;padding:14px 22px}
+#credit{font-size:13px;color:#f2dfb4;opacity:.8;text-shadow:0 1px 2px #000;padding:4px 0}
+.gocode{font-size:44px;font-weight:bold;letter-spacing:10px;text-align:center;color:#ffd37a;background:#1a140f;border:2px dashed #b08a4a;border-radius:12px;padding:8px 0 8px 10px;margin:6px 0;user-select:all}
 .olspin{font-size:54px;text-align:center;animation:olspin 1.6s ease-in-out infinite}
 @keyframes olspin{0%,100%{transform:rotate(-20deg) scale(1)}50%{transform:rotate(20deg) scale(1.15)}}
 .oltab{width:100%;border-collapse:collapse;font-size:15px}
@@ -180,6 +182,7 @@ body.cine .cbar{height:9vh}body.cine #tools,body.cine #side,body.cine #banner{op
   <button class="btn gray" data-a="watch">👀 Watch AI vs AI</button>
   <button class="btn alt" data-a="settings">⚙️ Settings</button>
  </div>
+ <footer id="credit">Created by AD Walker Builds</footer>
 </div>
 <div id="hud" class="hidden">
  <div id="topbar" class="panel">
@@ -335,6 +338,10 @@ import * as THREE from 'three';
 import {Chess} from 'chess.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {getRealtimeClient} from '../shared/etingi-realtime.js';
+import {QuickMatch} from './online/quick-match.js';
+import {GameRoom} from './online/game-room.js';
+import {CODE_LENGTH,isValidCode,newCode,normalizeCode} from './online/protocol.js';
 const $=id=>document.getElementById(id);const DEBUG=/[?&]debug=1/.test(location.search);
 // ================= persistence =================
 const MOBILE_GUESS=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<700;
@@ -808,11 +815,12 @@ let session=null,sidC=0,gameActive=false,busy=false,view3d=true,dirty3D=false,se
 let sanList=[],fenList=[],shuffles=[],lastMove=null,clock=null,menuOpen=true,startFen='',prevFen='',replayTimer=null;
 const other=c=>c==='w'?'b':'w';
 function isHumanColor(c){if(!session)return false;const t=session.type;if(t==='local')return true;if(t==='ai'||t==='fun')return !session.ai||c!==session.ai.color;
- if(t==='puzzle'||t==='tutorial')return c===session.player;if(t==='online')return c===session.me;return false;}
+ if(t==='puzzle'||t==='tutorial')return c===session.player;if(t==='online'||t==='guest')return c===session.me;return false;}
 const isAITurn=()=>session&&gameActive&&(session.type==='watch'||(session.ai&&game.turn()===session.ai.color&&(session.type==='ai'||session.type==='fun')));
 const canHumanMove=()=>gameActive&&!busy&&!pendingPromo&&!menuOpen&&isHumanColor(game.turn());
 function teamName(c){return c==='w'?'Heroes':'Horde';}
 function playerName(c){if(!session)return teamName(c);const t=session.type;
+ if(t==='guest')return (c===session.me?'🙂 You':'⚔️ Opponent')+' · '+teamName(c);
  if(t==='online'&&session.names)return (c===session.me?'🙂 ':'⚔️ ')+escH(session.names[c])+' ('+session.elos[c]+') · '+teamName(c);
  if(session.ai&&(t==='ai'||t==='fun'))return(c===session.ai.color?BOT[session.ai.level].name:'🙂 You')+' · '+teamName(c);
  if(t==='puzzle'||t==='tutorial')return c===session.player?'🙂 You':'Opponent';if(t==='watch')return BOT[session.watch[c]].name+' · '+teamName(c);return teamName(c);}
@@ -839,11 +847,11 @@ function render(){if(!session)return;const turn=game.turn(),t0=session.type;
  const nmH=c=>{const b=botFor(c);return (b&&PORTRAIT[b]?`<img class="nmimg" src="${PORTRAIT[b]}">`:'')+playerName(c);};$('nmW').innerHTML=nmH('w');$('nmB').innerHTML=nmH('b');
  $('plW').classList.toggle('active',gameActive&&turn==='w');$('plB').classList.toggle('active',gameActive&&turn==='b');
  $('ckW').textContent=clock?fmt(clock.w):'';$('ckB').textContent=clock?fmt(clock.b):'';
- if(gameActive&&session.type!=='replay')$('status').textContent=(t0==='online'&&session.names?(turn===session.me?'⚔️ Your move':'⏳ '+escH(session.names[turn])+' is thinking…'):teamName(turn)+' to move')+(game.inCheck()?' — CHECK!':'');
+ if(gameActive&&session.type!=='replay')$('status').textContent=(t0==='guest'?(turn===session.me?'⚔️ Your move':'⏳ Opponent is thinking…'):t0==='online'&&session.names?(turn===session.me?'⚔️ Your move':'⏳ '+escH(session.names[turn])+' is thinking…'):teamName(turn)+' to move')+(game.inCheck()?' — CHECK!':'');
  const mv=$('moves');let h='';for(let i=0;i<sanList.length;i+=2)h+=`<div><span class="n">${i/2+1}.</span><span class="m">${sanList[i]}${shuffles.includes(i+1)?'🌀':''}</span><span class="m">${sanList[i+1]||''}${shuffles.includes(i+2)?'🌀':''}</span></div>`;
  mv.innerHTML=h;mv.scrollTop=1e6;
  $('tView').textContent=view3d?'🗺️ 2D view':'🎭 3D view';$('tCine').textContent='🎥 Cinematic: '+({all:'Every move',cap:'Captures only',off:'Off'})[S.cine];$('tSound').textContent=S.sound?'🔊 Sound':'🔇 Muted';
- const t=session.type,playable=['ai','local','fun'].includes(t);$('tUndo').classList.toggle('hidden',!playable);$('tResign').classList.toggle('hidden',!(playable||t==='online'));
+ const t=session.type,playable=['ai','local','fun'].includes(t);$('tUndo').classList.toggle('hidden',!playable);$('tResign').classList.toggle('hidden',!(playable||t==='online'||t==='guest'));
  $('tUndo').disabled=!(gameActive&&fenList.length>1);refreshHL();render2D();}
 // ================= 3D input =================
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
@@ -992,7 +1000,7 @@ async function doMove(m){if(busy||!session)return null;const sid=session.id;prev
  refreshHL();render2D();if(view3d&&!dirty3D)await anim3D(mv);else dirty3D=true;busy=false;
  if(!session||session.id!==sid)return mv;await afterMove(mv);return mv;}
 async function afterMove(mv){const t=session.type;
- if(t==='replay')return replayAfter();if(t==='tutorial')return tutAfter(mv);if(t==='puzzle')return puzAfter(mv);if(t==='online')return onlineAfter(mv);
+ if(t==='replay')return replayAfter();if(t==='tutorial')return tutAfter(mv);if(t==='puzzle')return puzAfter(mv);if(t==='online')return onlineAfter(mv);if(t==='guest')return guestAfter(mv);
  sanList.push(mv.san);fenList.push(game.fen());session.uci.push(mv.from+mv.to+(mv.promotion||''));botSpeech(mv);
  if(isHumanColor(mv.color)&&t!=='watch'){if(mv.captured)ev('capture');if(/[+#]/.test(mv.san))ev('check');if(/[kq]/.test(mv.flags))ev('castle');if(mv.promotion){ev('promote');ach('promote');}}
  if(clock&&clock.inc)clock[mv.color]+=clock.inc;
@@ -1038,7 +1046,7 @@ function maybeAI(){if(!isAITurn()||busy||aiThinking)return;const sid=session.id,
   if(!session||session.id!==sid)return;aiThinking=false;$('thinking').classList.add('hidden');if(!gameActive||game.fen()!==fen||!r)return;window.__lastAI=r.info;doMove({from:r.from,to:r.to,promotion:r.promotion});});}
 // ================= game lifecycle =================
 function applyView(){renderer.domElement.style.display=(view3d||menuOpen)?'block':'none';$('b2d').classList.toggle('hidden',view3d||menuOpen);if(view3d&&dirty3D){buildPieces();dirty3D=false;}render2D();}
-function startGame(cfg){if(cfg.type!=='online')olCleanup();closeModal();clearInterval(replayTimer);session={...cfg,cfg,id:++sidC};game.reset();if(cfg.fen)game.load(cfg.fen);
+function startGame(cfg){if(cfg.type!=='online')olCleanup();if(cfg.type!=='guest')goStop();closeModal();clearInterval(replayTimer);session={...cfg,cfg,id:++sidC};game.reset();if(cfg.fen)game.load(cfg.fen);
  startFen=game.fen();sanList=[];fenList=[startFen];session.uci=[];session.noBook=!!cfg.fen;aiThinking=false;$('bubble').classList.add('hidden');shuffles=[];lastMove=null;clearSel();pendingPromo=null;$('promo').classList.add('hidden');gameActive=true;busy=false;
  clock=cfg.tc==='classic'?{w:600,b:600,inc:0}:cfg.tc==='blitz'?{w:180,b:180,inc:2}:null;session.blitz=cfg.tc==='blitz';
  flipped=cfg.flip!==undefined?cfg.flip:!!(cfg.ai&&cfg.ai.color==='w');menuOpen=false;window.__midCinematic=false;
@@ -1060,7 +1068,7 @@ function endGame(winner,reason){gameActive=false;if(window.etingiSavePrompt)wind
  $('overBox').innerHTML=`<h1>${title}</h1><p style="font-size:20px;font-weight:bold">by ${reason}</p>${lines.map(l=>`<div style="font-size:18px">${l}</div>`).join('')}
   <div style="display:flex;gap:10px;justify-content:center;margin-top:16px"><button class="btn" id="oRe">🔁 Rematch</button>${session.next?'<button class="btn green" id="oNext">⏭ Next opponent</button>':''}<button class="btn alt" id="oRp">🎬 Replay</button><button class="btn pink" id="oSee">👁️ View board</button><button class="btn gray" id="oMenu">🏠 Menu</button></div>`;
  setTimeout(()=>{$('over').classList.remove('hidden');$('oRe').onclick=()=>startGame(session.cfg);if($('oNext'))$('oNext').onclick=()=>startGame({...session.cfg,ai:{...session.cfg.ai,level:session.next}});$('oRp').onclick=startReplay;$('oMenu').onclick=showMenu;$('oSee').onclick=()=>$('over').classList.add('hidden');},700);}
-function showMenu(){if(olOnline()&&gameActive)toast('🚪 You left the online game. Resume it from Play Online within 60 s or it counts as a loss.');olCleanup();clearInterval(replayTimer);session=null;gameActive=false;menuOpen=true;closeModal();
+function showMenu(){if(olOnline()&&gameActive)toast('🚪 You left the online game. Resume it from Play Online within 60 s or it counts as a loss.');olCleanup();goStop();clearInterval(replayTimer);session=null;gameActive=false;menuOpen=true;closeModal();
  ['hud','over','banner','promo','thinking','bubble'].forEach(i=>$(i).classList.add('hidden'));aiThinking=false;$('menu').classList.remove('hidden');window.__midCinematic=false;
  game.reset();flipped=false;lastMove=null;clearSel();buildPieces();dirty3D=false;refreshHL();applyView();updateProfile();}
 // ================= puzzles =================
@@ -1189,11 +1197,10 @@ function olErrText(e){const code=typeof e==='string'?e:(e&&(e.code||e.error))||'
  if(/invalid.*email|email.*invalid|validate email/i.test(n))return 'That email address doesn\'t look right.';if(/weak|password should/i.test(m))return 'Please choose a stronger password (at least 8 characters).';
  if(/database error saving new user|invalid username|23505|23514/i.test(n))return 'That username isn\'t available. Try another.';return 'Something went wrong ('+n.slice(0,80)+'). Please try again.';}
 // Guest play only (Dec 8 2026, A.D: "Remove all sign-in too, guest play only"): ranked online play needs an account,
-// so it shows "coming soon" instead of the login / sign-up form. The online code below is kept for a future guest-online mode.
+// so Play Online opens casual guest play (showGuestOnline, below). The ranked code is kept in case accounts return.
 const ONLINE_NEEDS_SIGNIN=true;
-function olComingSoon(){olMsgModal('🌐 Play Online','Ranked online play is coming soon. Every other mode is free to play, no account needed.');}
 async function showOnline(){
- if(ONLINE_NEEDS_SIGNIN){olComingSoon();return;}
+ if(ONLINE_NEEDS_SIGNIN){showGuestOnline();return;}
  if(!olReady()){olMsgModal('🌐 Play Online','Online play is not switched on for this copy of the game yet. Every other mode works offline.');return;}
  olMsgModal('🌐 Play Online','Opening the gates…');
  try{const sb=await olClient();const {data}=await sb.auth.getSession();OL.user=data.session?.user||null;}
@@ -1366,8 +1373,9 @@ function olDrawUI(){const g=OL.row,me=session.me;let want='';
   $('olDA').onclick=()=>olDraw('accept');$('olDD').onclick=()=>olDraw('decline');SFX.click();}
  else if($('banner').querySelector('#olDA')||$('banner').querySelector('#olRY'))$('banner').classList.add('hidden');}
 async function olDraw(a){$('banner').classList.add('hidden');OL.banner='';try{const {error}=await OL.sb.rpc('draw_action',{p_game:OL.gid,p_action:a});if(error)throw error;if(a==='offer')toast('🤝 Draw offered');}catch(e){toast('⚠️ Couldn\'t send that');}olPoll();}
-function olResignAsk(){if(!olOnline()||!gameActive)return;banner(`<b>🏳️ Resign this game?</b><div class="row"><button class="btn sm pink" id="olRY">Yes, resign</button><button class="btn sm gray" id="olRN">Keep playing</button></div>`);
- $('olRY').onclick=async()=>{$('banner').classList.add('hidden');try{await OL.sb.rpc('resign_game',{p_game:OL.gid});}catch(e){}olPoll();};$('olRN').onclick=()=>$('banner').classList.add('hidden');}
+function askResign(onYes){banner(`<b>🏳️ Resign this game?</b><div class="row"><button class="btn sm pink" id="olRY">Yes, resign</button><button class="btn sm gray" id="olRN">Keep playing</button></div>`);
+ $('olRY').onclick=()=>{$('banner').classList.add('hidden');onYes();};$('olRN').onclick=()=>$('banner').classList.add('hidden');}
+function olResignAsk(){if(!olOnline()||!gameActive)return;askResign(async()=>{try{await OL.sb.rpc('resign_game',{p_game:OL.gid});}catch(e){}olPoll();});}
 function olTick(){if(!olOnline())return;const g=OL.row;if(!g)return;const now=Date.now()+OL.off;
  const left={w:g.clock_w_ms,b:g.clock_b_ms};if(g.status==='active'&&g.moves.length>=1)left[g.turn]-=now-Date.parse(g.turn_started_at);
  clock={w:Math.max(0,left.w/1000),b:Math.max(0,left.b/1000),inc:0};
@@ -1390,6 +1398,99 @@ function olEnd(g){if(OL.ended===g.id)return;OL.ended=g.id;gameActive=false;clear
  setTimeout(()=>{$('over').classList.remove('hidden');$('oNew').onclick=()=>{showMenu();olFind();};$('oRp').onclick=startReplay;$('oMenu').onclick=showMenu;$('oSee').onclick=()=>$('over').classList.add('hidden');},700);}
 $('tDraw').onclick=()=>{if(!olOnline()||!gameActive)return;const g=OL.row;olDraw(g.draw_offer&&g.draw_offer!==session.me?'accept':'offer');};
 
+// ================= Guest online play (casual, no accounts) =================
+// Quick Match and Play a Friend over Supabase Realtime broadcast + presence (see online/README.md).
+// Both phones run the rules engine; GameRoom only passes on legal, in-turn moves. No rating, no clocks.
+const GO_FALLBACK_S=35;
+const GO={qm:null,room:null,mode:null,waitT:0,queue:[],draining:false,applying:false};
+const goActive=()=>!!(session&&session.type==='guest'&&GO.room);
+const goClient=()=>getRealtimeClient({url:CFG.supabaseUrl,anonKey:CFG.supabaseAnonKey,localSrc:'vendor/supabase.js'});
+const goLink=code=>location.origin+location.pathname+'?room='+code;
+function goStop(){clearInterval(GO.waitT);GO.waitT=0;GO.queue=[];GO.mode=null;
+ if(GO.qm){GO.qm.cancel();GO.qm=null;}if(GO.room){GO.room.leave();GO.room=null;}}
+function goMessage(title,text){goStop();showModal(`<h2>${title}</h2><p>${text}</p><div class="olrow"><button class="btn alt" id="goBack">◀ Back to Play Online</button></div>`);$('goBack').onclick=showGuestOnline;}
+function goError(e){goMessage('🌐 Play Online',escH(e&&e.message||'Couldn\'t reach the game server.')+' Check your connection and try again.');}
+function showGuestOnline(prefill=''){goStop();
+ if(!olReady())return olMsgModal('🌐 Play Online','Online play is not switched on for this copy of the game yet. Every other mode works offline.');
+ showModal(`<h2>🌐 Play Online</h2><p>Casual games against other guests. No account, no rating, no clock.</p>
+ <div class="olrow"><button class="btn green big" id="goQuick">🎲 Quick Match</button></div>
+ <h3>👫 Play a Friend</h3><div class="olrow"><button class="btn alt" id="goCreate">➕ Create a room</button></div>
+ <form id="goJoin" class="olform" novalidate><label>Have a code? Join your friend's room<input id="goCode" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. K7QPX" value="${escH(prefill)}"></label>
+ <div class="olmsg" id="goMsg"></div><button class="btn" type="submit">🚪 Join room</button></form>`);
+ $('goQuick').onclick=goQuick;$('goCreate').onclick=goCreate;
+ $('goJoin').onsubmit=e=>{e.preventDefault();const code=normalizeCode($('goCode').value);if(!isValidCode(code)){$('goMsg').textContent=`Room codes are ${CODE_LENGTH} letters/numbers.`;return;}goJoin(code);};}
+// Waiting screen with a timer and Cancel. Quick Match also offers the computer after GO_FALLBACK_S seconds.
+function goWaiting(title,text,extra='',fallback=false){const t0=Date.now();
+ showModal(`<h2>${title}</h2>${extra}<div class="olspin">⚔️</div><p id="goWait">${text}</p>
+ ${fallback?`<div id="goFallback" class="hidden"><p>No one else is waiting right now. Keep waiting, or:</p><div class="olrow"><button class="btn green" id="goAI">🤖 Play the computer instead</button></div></div>`:''}
+ <div class="olrow"><button class="btn gray" id="goCancel">✖ Cancel</button></div>`);
+ $('goCancel').onclick=showGuestOnline;$('mClose').onclick=()=>{goStop();closeModal();};if(fallback)$('goAI').onclick=()=>{goStop();showAI();};
+ clearInterval(GO.waitT);GO.waitT=setInterval(()=>{const el=$('goWait');if(!el)return clearInterval(GO.waitT);const s=Math.round((Date.now()-t0)/1000);
+  el.textContent=`${text} ${s} s`;if(fallback&&s>=GO_FALLBACK_S)$('goFallback').classList.remove('hidden');},1000);}
+async function goQuick(){goStop();GO.mode='quick';goWaiting('🎲 Quick Match','Waiting for a player…','<p>You\'ll be paired with the next guest who taps Quick Match.</p>',true);
+ let client;try{client=await goClient();}catch(e){return goError(e);}if(GO.mode!=='quick')return;
+ GO.qm=new QuickMatch({client,onMatched:m=>{GO.qm=null;goOpenRoom(client,m);}});GO.qm.start();}
+async function goCreate(){goStop();const code=newCode();GO.mode='friend';
+ goWaiting('👫 Room created','Waiting for your friend…',`<p>Send this code to your friend:</p><div class="gocode" id="goCodeOut">${code}</div>
+ <div class="olrow"><button class="btn alt" id="goShare">📤 Share invite link</button></div>`);
+ $('goShare').onclick=()=>goShare(code);
+ let client;try{client=await goClient();}catch(e){return goError(e);}if(GO.mode!=='friend')return;goOpenRoom(client,{code,host:true});}
+async function goJoin(code){goStop();GO.mode='join';goWaiting('🚪 Joining room '+code,'Looking for the host…');
+ let client;try{client=await goClient();}catch(e){return goError(e);}if(GO.mode!=='join')return;goOpenRoom(client,{code,host:false});}
+async function goShare(code){const url=goLink(code),text='Play chess with me on Etingi Games! Room code '+code;
+ try{if(navigator.share){await navigator.share({title:'Chess Legends',text,url});return;}await navigator.clipboard.writeText(url);toast('🔗 Invite link copied');}
+ catch(e){if(e&&e.name!=='AbortError')toast('Room code: '+code);}}
+function goOpenRoom(client,{code,host,id,opponentId,white}){
+ GO.room=new GameRoom({client,Chess,code,host,id,opponentId,white,onEvent:goOnEvent});GO.room.open();}
+function goOnEvent(e){
+ switch(e.type){
+  case 'start':return goStart(e);
+  case 'move':GO.queue.push({move:e.move});return goDrain();
+  case 'over':GO.queue.push({over:e});return goDrain();
+  case 'opponent-away':if(goActive()&&gameActive)toast('📶 Opponent lost connection. Waiting for them…');return;
+  case 'opponent-back':if(goActive())toast('✅ Opponent is back');return;
+  case 'opponent-left':return goOpponentLeft();
+  case 'rematch-requested':toast('🔁 Your opponent wants a rematch');if($('goRe')&&!$('goRe').disabled)$('goRe').textContent='🔁 Accept rematch';return;
+  case 'not-found':if(GO.mode==='quick'){toast('🔄 Match fell through. Looking again…');return goQuick();}
+   return goMessage('🚪 Room not found',`Nobody is hosting room <b>${escH(GO.room&&GO.room.code)}</b> right now. Check the code, or ask your friend to create a new room.`);
+  case 'full':return goMessage('🚪 Room full','That room already has two players. Ask your friend for a new code.');
+  default:}}
+function goStart(e){clearInterval(GO.waitT);GO.queue=[];const resync=goActive()&&session.round===e.round;
+ if(!resync){startGame({type:'guest',tc:'none',flip:e.color==='b',me:e.color,round:e.round});toast(e.color==='w'?'⚔️ You play the Heroes (white). Your move!':'🦹 You play the Horde (black).');}
+ if(resync||e.moves.length)goHardSync(e.moves);}
+function goHardSync(moves){game.reset();sanList=[];fenList=[game.fen()];lastMove=null;
+ for(const m of moves){let mv=null;try{mv=game.move(m);}catch(err){}if(!mv)break;sanList.push(mv.san);fenList.push(game.fen());lastMove=[mv.from,mv.to];}
+ clearSel();if(view3d)buildPieces();else dirty3D=true;render();}
+async function guestAfter(mv){sanList.push(mv.san);fenList.push(game.fen());render();
+ if(GO.applying||mv.color!==session.me)return;
+ if(!GO.room||!GO.room.playLocal({from:mv.from,to:mv.to,promotion:mv.promotion})){toast('⚠️ Move not accepted. Resyncing…');goHardSync(GO.room?GO.room.moves:[]);}}
+// Opponent moves and the game result are applied one at a time, after any animation in progress.
+async function goDrain(){if(GO.draining)return;GO.draining=true;
+ try{while(GO.queue.length&&goActive()){if(busy){await realWait(80);continue;}const item=GO.queue.shift();
+   if(item.over){goEnd(item.over);continue;}
+   GO.applying=true;const mv=await doMove(item.move);GO.applying=false;if(!mv&&GO.room)goHardSync(GO.room.moves);}}
+ finally{GO.draining=false;GO.applying=false;}}
+function goOverBox(title,lines,buttons){$('overBox').innerHTML=`<h1>${title}</h1>${lines.map(l=>`<div style="font-size:18px">${l}</div>`).join('')}
+ <div class="olrow" style="justify-content:center;margin-top:16px">${buttons}<button class="btn green" id="goNew">🎲 New opponent</button><button class="btn pink" id="oSee">👁️ View board</button><button class="btn gray" id="oMenu">🏠 Menu</button></div>`;
+ $('over').classList.remove('hidden');$('goNew').onclick=()=>{showMenu();goQuick();};$('oMenu').onclick=showMenu;$('oSee').onclick=()=>$('over').classList.add('hidden');}
+function goEnd(r){if(!goActive())return;gameActive=false;clearSel();$('banner').classList.add('hidden');const won=r.winner===session.me,draw=r.winner==='draw';
+ const how=r.reason==='resignation'?(r.by==='me'?'You resigned':'Your opponent resigned'):'by '+r.reason;
+ const title=draw?'🤝 Draw':won?'🏆 Victory!':'💀 Defeat…';draw||won?SFX.win():SFX.lose();
+ S.games++;if(won)ev('win');S.lastGame={startFen,sans:sanList.slice(),fens:fenList.slice(),result:r.winner,reason:r.reason,date:Date.now(),label:'online'};save();
+ $('status').textContent=title.replace(/^\S+ /,'')+' ('+how+')';render();
+ setTimeout(()=>{if(!goActive()||gameActive||GO.room.opponentGone)return;
+  goOverBox(title,[`<b>${escH(how)}</b>`,'Casual online game · no rating change'],'<button class="btn" id="goRe">🔁 Rematch</button><button class="btn alt" id="oRp">🎬 Replay</button>');
+  $('oRp').onclick=startReplay;
+  $('goRe').onclick=()=>{GO.room&&GO.room.requestRematch();$('goRe').disabled=true;$('goRe').textContent='⏳ Waiting for opponent…';};},700);}
+function goOpponentLeft(){if(!goActive())return;const playing=gameActive;gameActive=false;clearSel();GO.queue=[];$('banner').classList.add('hidden');
+ $('status').textContent='Opponent left';render();
+ goOverBox('👋 Opponent left',[playing?'Your opponent left the game.':'Your opponent has gone, so a rematch isn\'t possible.','Find a new opponent, or head back to the menu.'],'');}
+function goResignAsk(){if(!goActive()||!gameActive)return;askResign(()=>GO.room&&GO.room.resign());}
+// Phones drop the socket when the tab sleeps: re-subscribe when it comes back (the guest then resyncs).
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(GO.qm)GO.qm.reconnect();if(GO.room)GO.room.reconnect();});
+// Invite links: /chess/?room=CODE opens Play Online with the code filled in.
+function goBootFromLink(){const code=normalizeCode(OL_URLQ.get('room'));if(!isValidCode(code))return;history.replaceState(null,'',location.pathname);showGuestOnline(code);}
+
 // ================= HUD tools =================
 $('tMenu').onclick=showMenu;
 function showSettings(){const CL={all:'Every move',cap:'Captures only',off:'Off'};
@@ -1407,7 +1508,7 @@ $('tUni').onclick=()=>{const ks=Object.keys(UNIVERSES);S.sel.universe=ks[(ks.ind
 $('tFlip').onclick=()=>{flipped=!flipped;if(view3d&&!busy)moveCam(topPos(),topLook(),.8);render2D();};
 $('tUndo').onclick=()=>{if(!canHumanMove()&&!(session&&session.type==='local'&&gameActive&&!busy))return;const vsAI=!!session.ai;let n=vsAI?2:1;n=Math.min(n,fenList.length-1);
  if(vsAI&&game.turn()===session.ai.color)n=1;if(n<=0)return;fenList.splice(-n);sanList.splice(-n);session.uci.splice(-n);shuffles=shuffles.filter(s=>s<=sanList.length);game.load(fenList.at(-1));lastMove=null;clearSel();rebuild();SFX.click();};
-$('tResign').onclick=()=>{if(session&&session.type==='online'){olResignAsk();return;}if(!gameActive||busy)return;const w=session.ai?session.ai.color:other(game.turn());endGame(w,'resignation');};
+$('tResign').onclick=()=>{if(session&&session.type==='online'){olResignAsk();return;}if(session&&session.type==='guest'){goResignAsk();return;}if(!gameActive||busy)return;const w=session.ai?session.ai.color:other(game.turn());endGame(w,'resignation');};
 // ================= main loop =================
 const clk=new THREE.Clock();let orbit=0;
 function loop(){requestAnimationFrame(loop);window.__frames=(window.__frames||0)+1;const rdt=(DEBUG&&window.__fixedDT)||Math.min(clk.getDelta(),.05),dt=rdt*spd,T=clk.elapsedTime;
@@ -1437,6 +1538,7 @@ if(DEBUG)window.__lineup=c=>{lineup.forEach(p=>scene.remove(p));lineup=[];Object
  if(!c){Object.values(pieces).forEach(p=>p.visible=true);window.__freezeCam=false;return;}['p','n','b','r','q','k'].forEach((t,i)=>{const p=makePiece(t,c);p.position.set((i-2.5)*.98,0,.5);p.rotation.y=.4;scene.add(p);lineup.push(p);});
  window.__freezeCam=true;camera.position.set(0,2.0,5.6);camLook.set(0,.55,.5);};
 if(DEBUG)window.__ol=OL;
+if(DEBUG)window.__go=GO;
 if(DEBUG)window.__app={game,doMove,startGame,startPuzzle,startLesson,startReplay,showCollection,showQuests,showMenu,openChest,S,setUniverse:k=>{S.sel.universe=k;applyUniverse();},
  bots:BOTS,worker:()=>!!worker,aiRequest,showAI,showLadder,say:(id,e)=>say(id,e),
  simGame:async(w,b,scale=.3,maxPly=200)=>{const g=new Chess();const h=[];while(!g.isGameOver()&&h.length<maxPly){const r=await aiRequest(g.fen(),g.turn()==='w'?w:b,h,scale);g.move({from:r.from,to:r.to,promotion:r.promotion});h.push(r.move);}
@@ -1444,6 +1546,6 @@ if(DEBUG)window.__app={game,doMove,startGame,startPuzzle,startLesson,startReplay
  sqScreen:sq=>{const {x,z}=sqToXZ(sq);const v=new THREE.Vector3(x,0,z).project(camera);return {x:(v.x+1)/2*innerWidth,y:(1-v.y)/2*innerHeight};},mobile:MOBILE,
  cam:(x,y,z)=>{window.__freezeCam=true;camera.position.set(x,y,z);camLook.set(0,0,0);},toggleView:()=>$('tView').click(),state:()=>({busy,gameActive,session:session&&session.type})};
 // ================= boot =================
-ensureQuests();makePortraits();applyUniverse();applyQuality();showMenu();loop();window.__ready=true;
+ensureQuests();makePortraits();applyUniverse();applyQuality();showMenu();loop();goBootFromLink();window.__ready=true;
 </script>
 <script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script></body></html>
