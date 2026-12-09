@@ -50,6 +50,20 @@
   #codeIn { text-transform:uppercase; letter-spacing:3px; text-align:center; max-width:150px; }
   #linkOut { font-size:.85rem; }
   #codeOut { font-size:1.8rem; letter-spacing:6px; color:var(--x); font-weight:800; }
+  /* Quick Match */
+  #lobby { width:100%; }
+  .btn.quick { width:100%; min-height:56px; font-size:1.2rem; font-weight:800; letter-spacing:.3px; border:none; color:#0f172a;
+          background:linear-gradient(135deg,var(--x),var(--o)); box-shadow:0 4px 18px rgba(56,189,248,.28); }
+  .btn.quick:active { transform:scale(.98); }
+  .divider { display:flex; align-items:center; gap:10px; width:100%; color:var(--muted); font-size:.8rem; }
+  .divider::before, .divider::after { content:""; flex:1; height:1px; background:var(--line); }
+  #lobby .btn, #searching .btn { min-height:44px; }
+  #searching { width:100%; display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
+  #searching .btn { width:100%; }
+  #searchText { font-size:1.15rem; font-weight:700; }
+  .spinner { width:34px; height:34px; border-radius:50%; border:4px solid var(--line); border-top-color:var(--x); animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion:reduce){ .spinner, .pill i { animation-duration:3s; } }
   @media (max-width:420px){ .modes button { padding:8px 12px; font-size:.9rem; } h1 { font-size:2.1rem; } }
   /* Chat (online only) */
   #chat { width:min(92vw,400px); margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
@@ -96,12 +110,21 @@
   <div id="online" hidden>
     <div id="netStatus" class="pill"><i></i><span>Offline</span></div>
     <div id="lobby" class="row" style="flex-direction:column;align-items:center;gap:10px">
-      <button id="create" class="btn primary">Create game</button>
-      <div class="muted">or join with a code</div>
+      <button id="quick" class="btn quick">⚡ Quick Match</button>
+      <div class="muted">Get paired with a random opponent. No code needed.</div>
+      <div class="divider">or play a friend</div>
+      <button id="create" class="btn primary">Create room</button>
       <form id="joinForm" class="row">
-        <input id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
-        <button class="btn" type="submit">Join</button>
+        <input id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code">
+        <button class="btn" type="submit">Join with code</button>
       </form>
+    </div>
+    <div id="searching" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <div id="searchText" role="status" aria-live="polite">Waiting for a player…</div>
+      <div id="searchCount" class="muted"></div>
+      <button id="cancelSearch" class="btn">Cancel</button>
+      <button id="searchCpu" class="btn primary">Play the computer instead</button>
     </div>
     <div id="share" hidden style="width:100%;text-align:center">
       <div class="muted">Room code</div>
@@ -141,6 +164,7 @@
     </div>
   </section>
   <div id="toast"></div>
+<script src="matchmaking.js"></script>
 <script>
   const $=id=>document.getElementById(id);
   const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
@@ -166,8 +190,8 @@
   }
   function statusText(w){
     if(mode==='online'){
-      if(!net.role) return 'Create a game or join one';
-      if(!net.connected) return net.everConnected ? 'Opponent disconnected' : (net.role==='host'?'Waiting for opponent to join…':'Connecting…');
+      if(!net.role) return quick.active ? 'Looking for an opponent…' : 'Quick Match, create a room, or join one';
+      if(!net.connected) return net.everConnected ? 'Opponent disconnected' : (net.quick ? 'Match found! Connecting…' : net.role==='host'?'Waiting for opponent to join…':'Connecting…');
       if(w) return w.p==='D' ? "It's a draw!" : (w.p===net.me ? 'You win! 🎉' : 'Opponent wins');
       return turn===net.me ? `Your turn (${net.me})` : 'Waiting for opponent…';
     }
@@ -218,7 +242,7 @@
   const CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const CONNECT_TIMEOUT=12000;
   const net={ch:null,role:null,me:null,code:null,round:0,seq:0,connected:false,everConnected:false,
-    id:null,peerId:null,joinTimer:null,retryTimer:null,full:false,welcomed:false};
+    id:null,peerId:null,joinTimer:null,retryTimer:null,full:false,welcomed:false,quick:false};
   const log=(...a)=>console.log('[ttt]',...a);
   let sb=null, sbLib=null;
   function loadSupabase(){
@@ -245,24 +269,24 @@
   function newId(){ return Math.random().toString(36).slice(2,10)+Date.now().toString(36); }
   function roomLink(code){ return location.origin+location.pathname+'?room='+code; }
   function send(m){ if(net.ch&&net.ch.state==='joined'){ m.from=net.id; net.ch.send({type:'broadcast',event:'msg',payload:m}).catch(e=>console.warn(e)); } }
-  function showLobby(){ $('lobby').hidden=false; $('share').hidden=true; $('netActions').hidden=true; $('retry').hidden=true; }
+  function showLobby(){ $('lobby').hidden=false; $('searching').hidden=true; $('share').hidden=true; $('netActions').hidden=true; $('retry').hidden=true; }
   function startingMark(){ return net.round%2===0 ? 'X' : 'O'; } // alternate who starts each rematch
 
-  async function createGame(){
+  async function createGame(opts){
     leaveOnline(false);
-    Object.assign(net,{role:'host',me:'X',code:newCode(),id:newId(),round:0,seq:0});
+    Object.assign(net,{role:'host',me:'X',code:(opts&&opts.code)||newCode(),id:newId(),round:0,seq:0,quick:!!(opts&&opts.quick)});
     setLabels(); reset('X');
     $('lobby').hidden=true; $('netActions').hidden=false; $('retry').hidden=true;
     setNet('connecting','Creating room…');
     openChannel();
   }
-  async function joinGame(code){
+  async function joinGame(code,opts){
     code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     if(code.length<4){ toast('Enter the room code'); return; }
     leaveOnline(false);
     // keep the same id per room in this tab so a reload/rejoin is recognised as the same guest
     let id=sessionStorage.getItem('ttt-id-'+code); if(!id){ id=newId(); sessionStorage.setItem('ttt-id-'+code,id); }
-    Object.assign(net,{role:'guest',me:'O',code,id,round:0,seq:0});
+    Object.assign(net,{role:'guest',me:'O',code,id,round:0,seq:0,quick:!!(opts&&opts.quick)});
     setLabels(); reset('X');
     $('lobby').hidden=true; $('netActions').hidden=false; $('retry').hidden=true;
     setNet('connecting','Joining room '+code+'…');
@@ -284,7 +308,7 @@
         await ch.track({role:net.role,at:Date.now()});
         if(net.role==='host'){
           $('codeOut').textContent=net.code; $('linkOut').value=roomLink(net.code);
-          if(!net.connected){ $('share').hidden=false; setNet('waiting','Waiting for opponent…'); }
+          if(!net.connected){ $('share').hidden=net.quick; setNet('waiting',net.quick?'Match found, connecting…':'Waiting for opponent…'); }
         } else if(!net.connected){
           setNet('connecting','Looking for host…');
           clearTimeout(net.joinTimer);
@@ -404,16 +428,69 @@
     render();
   }
   function leaveOnline(backToLobby){
+    stopQuickMatch();
     clearTimeout(net.joinTimer); clearTimeout(net.retryTimer);
     const ch=net.ch;
     if(ch){ try{ if(ch.state==='joined') ch.send({type:'broadcast',event:'msg',payload:{t:'bye',from:net.id}}); }catch(e){} net.ch=null;
       setTimeout(()=>{ try{ ch.untrack(); sb.removeChannel(ch); }catch(e){} },150); }
-    Object.assign(net,{role:null,me:null,code:null,round:0,seq:0,connected:false,everConnected:false,id:null,peerId:null,full:false,welcomed:false});
+    Object.assign(net,{role:null,me:null,code:null,round:0,seq:0,connected:false,everConnected:false,id:null,peerId:null,full:false,welcomed:false,quick:false});
     clearChat();
     setLabels();
     if(backToLobby!==false){ showLobby(); setNet('','Offline'); }
     if(backToLobby!==false&&location.search) history.replaceState(null,'',location.pathname);
   }
+
+  /* ---------------- Quick Match (UI glue; the matchmaking logic lives in matchmaking.js) ---------------- */
+  // ?lobby=<name> picks an isolated lobby (used by automated tests so they never pair with real players).
+  const lobbyParam=new URLSearchParams(location.search).get('lobby');
+  const LOBBY_CHANNEL=/^[a-z0-9]{1,24}$/i.test(lobbyParam||'') ? 'ttt-lobby-'+lobbyParam : TttMatchmaking.LOBBY_CHANNEL;
+  const QUICK_ROOM_TIMEOUT={host:15000,guest:10000}; // a matched room that never fills means the match fell through
+  const quick={active:false,matcher:null,roomTimer:null};
+  function renderSearch(info){
+    const others=Math.max(0,info.online-1);
+    $('searchText').textContent=info.phase==='waiting'?'Waiting for a player…':'Match found! Connecting…';
+    $('searchCount').textContent=!info.connected?'Connecting to the lobby…':others===0?'No one else is searching right now':others===1?'1 other player is searching':others+' other players are searching';
+    setNet(info.phase==='waiting'?'waiting':'connecting',info.connected?(info.phase==='waiting'?'Searching…':'Match found'):'Connecting…');
+  }
+  function showSearching(){
+    quick.active=true;
+    $('lobby').hidden=true; $('share').hidden=true; $('netActions').hidden=true; $('searching').hidden=false;
+    $('searchText').textContent='Waiting for a player…'; $('searchCount').textContent='Connecting to the lobby…';
+    setNet('connecting','Connecting…'); render();
+  }
+  function stopQuickMatch(){
+    clearTimeout(quick.roomTimer);
+    const matcher=quick.matcher; quick.matcher=null; quick.active=false;
+    if(matcher) matcher.cancel();
+    $('searching').hidden=true;
+  }
+  async function startQuickMatch(){
+    leaveOnline(false);
+    showSearching();
+    let client;
+    try{ client=await loadSupabase(); }catch(e){ return quickFail('Could not load the online library. Check your connection.'); }
+    if(!quick.active||quick.matcher) return; // cancelled while loading
+    try{
+      quick.matcher=TttMatchmaking.createMatchmaker({client,selfId:newId(),lobbyChannel:LOBBY_CHANNEL,newCode,
+        onUpdate:renderSearch,onMatch:onQuickMatch,onError:quickFail});
+      quick.matcher.start();
+    }catch(e){ log('quick match failed to start',e); quickFail('Could not start Quick Match. Please try again.'); }
+  }
+  function quickFail(message){
+    leaveOnline(true); setNet('error',message); toast(message); render();
+  }
+  function onQuickMatch(match){
+    quick.matcher=null; quick.active=false; $('searching').hidden=true;
+    if(match.role==='host') createGame({code:match.code,quick:true}); else joinGame(match.code,{quick:true});
+    const code=match.code;
+    quick.roomTimer=setTimeout(()=>{ // the other player never showed up: go back to searching instead of hanging
+      if(mode==='online'&&net.code===code&&!net.everConnected){ toast('That match fell through. Searching again…'); startQuickMatch(); }
+    },QUICK_ROOM_TIMEOUT[match.role]);
+  }
+  $('quick').onclick=()=>startQuickMatch();
+  $('cancelSearch').onclick=()=>{ leaveOnline(true); render(); };
+  $('searchCpu').onclick=()=>setMode('cpu');
+  addEventListener('pagehide',()=>{ if(quick.matcher) quick.matcher.cancel(); });
 
   $('create').onclick=()=>createGame();
   $('joinForm').onsubmit=e=>{ e.preventDefault(); joinGame($('codeIn').value); };

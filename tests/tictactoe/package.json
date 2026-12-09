@@ -1,0 +1,18 @@
+{
+  "name": "ttt-quick-match-tests",
+  "private": true,
+  "description": "Lint + unit + end-to-end tests for tictactoe/ (not part of the deployed site)",
+  "scripts": {
+    "lint": "cd ../.. && tests/tictactoe/node_modules/.bin/eslint --max-warnings 0 -c tests/tictactoe/eslint.config.js tictactoe/matchmaking.js tictactoe/index.html tests/tictactoe/unit tests/tictactoe/e2e tests/tictactoe/eslint.config.js",
+    "test:unit": "node --test unit/*.test.js",
+    "test:e2e": "node --test --test-concurrency=1 --test-timeout=240000 e2e/*.test.js",
+    "test": "npm run lint && npm run test:unit && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "eslint-plugin-html": "^8.0.0",
+    "globals": "^15.0.0",
+    "playwright": "^1.50.0"
+  }
+}
